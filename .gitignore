@@ -1,0 +1,11 @@
+.next
+.next-dev
+.next-build
+node_modules
+.env
+.env.local
+coverage
+dist
+*.log
+.vercel
+SUPABASE_SETUP.md
