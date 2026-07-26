@@ -63,7 +63,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The home route redirects to the included Boundary Battle demo match.
+Open https://cricket-predictor-beta.vercel.app/leaderboard/boundary-battle-2026-ind-aus The home route redirects to the included Boundary Battle demo match.
 
 ## Environment Variables
 
