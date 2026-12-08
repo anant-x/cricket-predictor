@@ -178,6 +178,8 @@ describe("match scoping and roles", () => {
       presence: [],
       commentaryFeed: [],
       matchSnapshots: [],
+      deletedMatches: [],
+      removedParticipants: [],
       currentUserId: "user-1",
       connectionHealthy: true
     };

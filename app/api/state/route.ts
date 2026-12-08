@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSharedState, replaceSharedState } from "@/lib/server/shared-state";
-import type { AppState } from "@/types/domain";
+import { ADMIN_SESSION_COOKIE, isValidAdminSessionCookie } from "@/lib/admin/password";
+import { readStateUpdate } from "@/lib/state/state-update";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +17,14 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => ({}))) as { state?: AppState; mode?: "replace" | "merge" };
-  if (!body.state) {
-    return NextResponse.json({ error: "Missing state payload." }, { status: 400 });
+  const update = readStateUpdate(await request.json().catch(() => null));
+  if (!update) {
+    return NextResponse.json({ error: "Invalid state update." }, { status: 400 });
   }
 
-  return NextResponse.json({ state: await replaceSharedState(body.state, body.mode ?? "replace") });
+  if (update.mode === "replace" && !isValidAdminSessionCookie(request.cookies.get(ADMIN_SESSION_COOKIE)?.value)) {
+    return NextResponse.json({ error: "An admin session is required to replace shared state." }, { status: 401 });
+  }
+
+  return NextResponse.json({ state: await replaceSharedState(update.state, update.mode) });
 }
