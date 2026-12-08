@@ -1,10 +1,5 @@
 # Boundary Battle — Cricket Ball Predictor
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)](https://react.dev/)
-[![Supabase](https://img.shields.io/badge/Supabase-optional-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Tests](https://img.shields.io/badge/tests-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
-
 A real-time, ball-by-ball cricket prediction game. Participants predict the next delivery, earn configurable points for correct answers, and compete on a live leaderboard while an administrator controls the match.
 
 ![Boundary Battle stadium card](public/stadium-card.png)
@@ -49,7 +44,7 @@ A real-time, ball-by-ball cricket prediction game. Participants predict the next
 
 ### Requirements
 
-- Node.js 20 or later
+- Node.js 22 or later for pnpm 11
 - pnpm 11 or later
 - A Supabase project for durable shared state (optional for local demo use)
 
@@ -63,7 +58,9 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open https://cricket-predictor-beta.vercel.app/leaderboard/boundary-battle-2026-ind-aus The home route redirects to the included Boundary Battle demo match.
+Open [http://localhost:3000](http://localhost:3000) for the included demo match. Set a local `ADMIN_PASSWORD` to try the admin flow. Without Supabase, demo state is in memory and is lost when the server restarts.
+
+[Hosted leaderboard demo](https://cricket-predictor-beta.vercel.app/leaderboard/boundary-battle-2026-ind-aus)
 
 ## Environment Variables
 
