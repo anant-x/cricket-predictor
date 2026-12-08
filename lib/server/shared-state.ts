@@ -1,6 +1,6 @@
 import "server-only";
 import { initialDemoState } from "@/lib/demo-data";
-import { createSupabaseStateClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { applyDeletionMarkers, mergeDeletionMarkers } from "@/lib/state/deletions";
 import { repairScoredPredictionPoints } from "@/lib/state/scored-points";
 import type {
@@ -19,10 +19,8 @@ import type {
 
 const globalForState = globalThis as typeof globalThis & {
   boundaryBattleState?: AppState;
-  boundaryBattleSupabaseRetryAt?: number;
 };
 const STATE_ROW_ID = "boundary-battle-state";
-const SUPABASE_RETRY_MS = 30000;
 
 function resolveActiveMatchId(state: Pick<AppState, "activeMatchId" | "matches">) {
   return (
@@ -255,84 +253,51 @@ function getMemoryState() {
   return globalForState.boundaryBattleState;
 }
 
-function canUseSupabaseStateStore() {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      (process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
-  );
-}
-
-function canAttemptSupabaseStateStore() {
-  return !globalForState.boundaryBattleSupabaseRetryAt || Date.now() >= globalForState.boundaryBattleSupabaseRetryAt;
-}
-
-function markSupabaseStateStoreUnavailable() {
-  globalForState.boundaryBattleSupabaseRetryAt = Date.now() + SUPABASE_RETRY_MS;
+function usesPersistentState() {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
 export async function getSharedState() {
-  const memoryState = getMemoryState();
-  if (!canUseSupabaseStateStore() || !canAttemptSupabaseStateStore()) {
-    return memoryState;
+  if (!usesPersistentState()) {
+    return getMemoryState();
   }
 
-  try {
-    const supabase = createSupabaseStateClient() as any;
-    const { data, error } = await supabase
-      .from("app_state_snapshots")
-      .select("state")
-      .eq("id", STATE_ROW_ID)
-      .maybeSingle();
+  const supabase = createSupabaseServiceClient() as any;
+  const snapshots = supabase.from("app_state_snapshots");
+  const load = () => snapshots.select("state").eq("id", STATE_ROW_ID).maybeSingle();
+  const { data, error } = await load();
+  if (error) throw new Error("Could not read shared state.");
+  if (data?.state) return toSharedState(data.state as AppState);
 
-    if (error) {
-      markSupabaseStateStoreUnavailable();
-      return memoryState;
-    }
+  const { error: upsertError } = await snapshots.upsert(
+    { id: STATE_ROW_ID, state: toSharedState(initialDemoState) },
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+  if (upsertError) throw new Error("Could not initialize shared state.");
 
-    if (data?.state) {
-      globalForState.boundaryBattleState = mergeForSharedStore(memoryState, data.state as AppState);
-      return globalForState.boundaryBattleState;
-    }
-
-    const { error: upsertError } = await supabase.from("app_state_snapshots").upsert({
-      id: STATE_ROW_ID,
-      state: memoryState
-    });
-    if (upsertError) {
-      markSupabaseStateStoreUnavailable();
-    }
-    return memoryState;
-  } catch {
-    markSupabaseStateStoreUnavailable();
-    return memoryState;
-  }
+  // Read back the winner if multiple deployment instances initialized together.
+  const { data: seeded, error: seedError } = await load();
+  if (seedError || !seeded?.state) throw new Error("Could not read initial shared state.");
+  return toSharedState(seeded.state as AppState);
 }
 
 export async function replaceSharedState(state: AppState, mode: "replace" | "merge" = "replace") {
-  const currentState = mode === "merge" ? await getSharedState() : getMemoryState();
+  const currentState = await getSharedState();
   const nextState =
     mode === "merge"
       ? mergeForSharedStore(currentState, state)
       : toSharedState(applyDeletionMarkers(toSharedState(state), mergeDeletionMarkers(currentState, state)));
-  globalForState.boundaryBattleState = nextState;
-  if (canUseSupabaseStateStore() && canAttemptSupabaseStateStore()) {
-    try {
-      const supabase = createSupabaseStateClient() as any;
-      const { error } = await supabase.from("app_state_snapshots").upsert({
-        id: STATE_ROW_ID,
-        state: globalForState.boundaryBattleState,
-        updated_at: new Date().toISOString()
-      });
-      if (error) {
-        markSupabaseStateStoreUnavailable();
-      }
-    } catch {
-      markSupabaseStateStoreUnavailable();
-      return globalForState.boundaryBattleState;
-    }
+  if (!usesPersistentState()) {
+    globalForState.boundaryBattleState = nextState;
+    return nextState;
   }
 
-  return globalForState.boundaryBattleState;
+  const supabase = createSupabaseServiceClient() as any;
+  const { error } = await supabase.from("app_state_snapshots").upsert({
+    id: STATE_ROW_ID,
+    state: nextState,
+    updated_at: new Date().toISOString()
+  });
+  if (error) throw new Error("Could not persist shared state.");
+  return nextState;
 }

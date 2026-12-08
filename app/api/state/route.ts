@@ -6,14 +6,14 @@ import { readStateUpdate } from "@/lib/state/state-update";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json(
-    { state: await getSharedState() },
-    {
-      headers: {
-        "cache-control": "no-store"
-      }
-    }
-  );
+  try {
+    return NextResponse.json(
+      { state: await getSharedState() },
+      { headers: { "cache-control": "no-store" } }
+    );
+  } catch {
+    return stateUnavailable();
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -26,5 +26,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "An admin session is required to replace shared state." }, { status: 401 });
   }
 
-  return NextResponse.json({ state: await replaceSharedState(update.state, update.mode) });
+  try {
+    return NextResponse.json({ state: await replaceSharedState(update.state, update.mode) });
+  } catch {
+    return stateUnavailable();
+  }
+}
+
+function stateUnavailable() {
+  return NextResponse.json(
+    { error: "Shared state is temporarily unavailable." },
+    { status: 503, headers: { "cache-control": "no-store" } }
+  );
 }

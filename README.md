@@ -36,7 +36,7 @@ A real-time, ball-by-ball cricket prediction game. Participants predict the next
 | Framework | Next.js 15 App Router |
 | UI | React 19, Tailwind CSS, Framer Motion, Lucide icons |
 | State | Client state synchronized through Next.js API routes |
-| Persistence | Supabase/PostgreSQL with an in-memory fallback |
+| Persistence | Supabase/PostgreSQL, or an explicit in-memory local demo |
 | Language | TypeScript |
 | Tests | Vitest |
 
@@ -68,11 +68,11 @@ Open [http://localhost:3000](http://localhost:3000) for the included demo match.
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | For admin access | Password for `/admin/[matchId]` |
 | `NEXT_PUBLIC_SUPABASE_URL` | For persistence | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For persistence | Supabase anonymous key |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Browser publishable key; not used for shared-state persistence |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Optional | Alias for newer publishable Supabase keys |
-| `SUPABASE_SERVICE_ROLE_KEY` | Recommended | Server-only key for restricted database writes |
+| `SUPABASE_SERVICE_ROLE_KEY` | For persistence | Server-only key for shared-state storage |
 
-If Supabase variables are omitted, the application uses in-memory demo data. That state is not durable and can be lost when the server restarts.
+If the Supabase URL and service-role key are both omitted, the application uses in-memory demo data. That state is not durable. When Supabase is configured, persistence failures return a service error instead of reporting a successful write to process memory.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` in browser code or commit it to Git.
 
@@ -85,9 +85,12 @@ supabase/
 ├── migrations/
 │   ├── 001_initial_schema.sql
 │   ├── 002_app_state_snapshots.sql
-│   └── 003_app_state_snapshot_publishable_access.sql
+│   ├── 003_app_state_snapshot_publishable_access.sql
+│   └── 004_app_state_snapshot_server_only.sql
 └── seed.sql
 ```
+
+For an existing deployment, set the server-only service-role key and verify it in staging before running migration 004. Deploy the server change and apply migration 004 as part of the same rollout. Migration 004 does not alter stored snapshots; it removes direct table access for browser keys. The application’s guest player sync is a separate layer and is not made authoritative by this migration.
 
 To connect a hosted project:
 

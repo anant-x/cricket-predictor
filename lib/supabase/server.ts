@@ -43,18 +43,3 @@ export function createSupabaseServiceClient() {
     }
   });
 }
-
-export function createSupabaseStateClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const stateKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? getSupabasePublishableKey();
-
-  if (!supabaseUrl || !stateKey) {
-    throw new Error("Supabase state-store environment variables are not configured.");
-  }
-
-  return createClient<Database>(supabaseUrl, stateKey, {
-    auth: {
-      persistSession: false
-    }
-  });
-}
